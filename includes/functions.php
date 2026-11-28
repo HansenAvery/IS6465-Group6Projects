@@ -4,6 +4,7 @@ declare(strict_types=1);
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/vehicles.php';
 
 const DURATIONS = [
     '0.5' => '30 minutes', '1' => '1 hour', '2' => '2 hours', '3' => '3 hours',
@@ -107,6 +108,7 @@ function page_header(string $title, string $active = '', bool $showNav = true): 
        . '<div class="collapse navbar-collapse" id="mainNavigation"><ul class="navbar-nav me-auto mb-2 mb-lg-0">'
        . $nav('bookings', 'bookings.php', 'My Bookings')
        . $nav('find', 'index.php', 'Find Parking')
+       . $nav('vehicles', 'vehicles.php', is_admin() ? 'Vehicles' : 'My Vehicles')
        . $nav('locations', 'locations.php', 'Locations')
        . $nav('notifications', 'notifications.php', 'Notifications' . ($unread ? ' <span class="badge text-bg-danger">' . $unread . '</span>' : ''))
        . '<li class="nav-item"><a class="nav-link profile-link' . ($active === 'users' ? ' active' : '') . '" href="users.php" aria-label="Users" title="Users"' . ($active === 'users' ? ' aria-current="page"' : '') . '><svg viewBox="0 0 24 24" role="img" aria-label="Profile"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></a></li>'

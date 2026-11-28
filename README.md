@@ -38,6 +38,8 @@ It adds:
 |---|---|
 | **Parking locations** | 1,000+ sample locations across all 50 states and DC (9–14 per large city, 5 per smaller city), with hourly rates from $1.50 to $18.00 and a position on the Find Parking map. Addresses are made up. |
 | **Administrators** | `admin` (Site Administrator) and `bsmith` (Brad Smith) |
+| **Vehicles** | 1–2 sample vehicles (make, model, color, license plate) for every user who has none |
+| **Reservations** | About 150 sample reservations (only added while there are none), so the administrator's vehicle views have data. Several are at the first five locations, and 10 all-day reservations are in progress when the seed runs so **Parked now** has vehicles to show |
 | **Regular users** | `demo` (Demo Driver), `pjones` (Paul Jones), and 20 more (`ejohnson`, `lwilliams`, `obrown`, and so on) |
 
 Expected output on a fresh database:
@@ -45,11 +47,14 @@ Expected output on a fresh database:
 ```
 Seed complete.
   Users added:     22 (total 24)
+  Vehicles added:  36 (total 36)
+  Reservations added: 150 (total 150)
   Locations added: 1004 (total 1007, 51 states/DC covered by the seed list)
 ```
 
-The script is safe to run more than once. Accounts that already exist are left unchanged, and locations
-are only added while the table holds fewer than 1,000 rows. The location data uses a fixed random seed,
+The script is safe to run more than once. Accounts that already exist are left unchanged, locations
+are only added while the table holds fewer than 1,000 rows, vehicles are only added for users who have none,
+and sample reservations are only added when there are no reservations yet. The location data uses a fixed random seed,
 so every run produces the same locations.
 
 **Start over:** stop the server, delete `data/smartpark.sqlite`, start the server again and run `php data/seed.php`.
@@ -76,7 +81,8 @@ Change them before the site is used for anything real.
 The project's `includes/` folder is an older copy than `data/seed.php`. The seed script and the pages
 need the current `includes/db.php` and `includes/functions.php`, which upgrade the database
 (adding `username` and `role` columns). Copy the latest `includes/` folder, `index.php`, `book.php`,
-`payment.php`, `login.php`, `register.php`, `locations.php`, `location_form.php`, `users.php` and `user_form.php` into the
+`payment.php`, `confirmation.php`, `bookings.php`, `login.php`, `register.php`, `locations.php`, `location_form.php`,
+`users.php`, `user_form.php`, `vehicles.php`, `vehicle_form.php`, `location_vehicles.php` and the `css/` folder into the
 project (all of these changed together), then run `php data/seed.php` again. No data is lost: the upgrade
 keeps existing users and locations.
 
@@ -85,6 +91,9 @@ keeps existing users and locations.
 | | User | Administrator |
 |---|---|---|
 | Find parking, book, pay, My Bookings, Notifications | Yes | Yes |
+| Add, view, update and delete **your own** vehicles | Yes | Yes |
+| View, add, update and delete **any user's** vehicles | No | Yes |
+| Open a parking location to see the vehicles parked there | No | Yes |
 | View the Locations list | Yes (read-only) | Yes |
 | Add, update and delete locations | No | Yes |
 | View users | Own account only | All users |
@@ -101,14 +110,28 @@ or to demote the last remaining administrator.
 | `register.php` | Self-registration for new visitors (linked from the login page). New accounts are always regular Users and are signed in right after registering |
 | `index.php` | Find Parking: search and browse locations on a map and list (12 per page) |
 | `book.php` → `payment.php` → `confirmation.php` | Reserve a spot, pay, and confirm |
-| `bookings.php`, `notifications.php` | My Bookings and Notifications |
+| `vehicles.php`, `vehicle_form.php` | Vehicles list and add/update form. Users see and manage only their own; administrators see everyone's, can filter by user (`vehicles.php?user=ID`) and search by plate, make, model, color or owner |
+| `location_vehicles.php` | Administrator page for one parking location (click its name, or **Open**, on the Locations page): the vehicles **parked now**, upcoming reservations, or all reservations, each with owner, plate and times |
+| `bookings.php`, `notifications.php` | My Bookings (each shows its vehicle) and Notifications |
 | `locations.php`, `location_form.php` | Locations list (search, 25 per page) and the admin add/update form |
 | `users.php`, `user_form.php` | Users list and the admin add/update form |
 | `data/seed.php` | Command-line seed script, next to the database (it refuses to run from a browser) |
-| `includes/` | Database setup and shared helper functions |
+| `includes/` | Database setup and shared helper functions (`vehicles.php` holds the vehicle and reservation helpers) |
+
+## Vehicles
+
+- A reservation needs a vehicle. On the booking page choose one of your vehicles, or use **Add a new vehicle**;
+  what you entered so far is kept and you return to the booking with the new vehicle selected.
+- A vehicle has a make, model, color (from a list) and license plate (stored upper-case). The same plate can't be
+  added twice for one owner.
+- A user can't delete a vehicle that is on a current or upcoming reservation (cancel the reservation first).
+  An administrator can; the reservation keeps a copy of the vehicle details and the lot view shows "Vehicle deleted".
+- Deleting a user also deletes their vehicles and reservations. Deleting a location keeps its reservations.
 
 ## Notes
 
-- Bookings and notifications are stored in the PHP session, so they reset when the session ends.
-  Users and locations are stored in the SQLite database.
+- Reservations (with their vehicle) are stored in the SQLite database. Bookings made before this
+  version were kept only in the session and are not carried over. Notifications are still stored in the
+  PHP session, so they reset when the session ends. Users, locations, vehicles and reservations
+  are stored in the SQLite database.
 - To reset a forgotten password, an administrator can edit the user and set a new one.

@@ -95,3 +95,7 @@ h2 { font-size: 1.35rem; }
   .row-card { align-items: flex-start; }
   .data-table { min-width: 650px; }
 }
+
+/* Vehicles */
+.plate { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; letter-spacing: .06em;
+         background: #fff; border: 2px solid #495057; border-radius: .3rem; padding: .05rem .45rem; white-space: nowrap; }

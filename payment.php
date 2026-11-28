@@ -5,6 +5,11 @@ require_login();
 $d = $_SESSION['draft'] ?? null;
 $loc = $d ? location_find($d['loc'] ?? 0) : null;
 if (!$d || empty($d['date']) || !$loc || !isset(DURATIONS[$d['duration']])) { redirect('index.php'); }
+$veh = !empty($d['vehicle']) ? vehicle_find((int)$d['vehicle']) : null;
+if (!$veh || (int)$veh['user_id'] !== (int)current_user()['id']) {
+    $_SESSION['flash'] = 'Please choose the vehicle you will park.';
+    redirect('book.php');
+}
 $total = $loc['rate'] * (float)$d['duration'];
 
 $method = ($_POST['method'] ?? $_GET['method'] ?? 'card') === 'wallet' ? 'wallet' : 'card';
@@ -43,16 +48,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $booking = [
-            'id' => 'SP' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6)),
-            'loc' => $d['loc'], 'locName' => $loc['name'], 'address' => $loc['address'],
-            'date' => $d['date'], 'time' => $d['time'], 'duration' => $d['duration'],
-            'total' => $total, 'method' => $paymentLabel, 'status' => 'Pending',
-        ];
-        $_SESSION['bookings'] ??= [];
-        array_unshift($_SESSION['bookings'], $booking);
-        $_SESSION['pending'] = $booking['id'];
-        add_notification("Reservation {$booking['id']} received for {$loc['name']} on " . fmt_date($d['date']) . '.');
+        // Saved in the database; the location and vehicle details are copied so the record survives later edits and deletions.
+        $code = '';
+        for ($try = 0; $try < 5; $try++) {
+            $code = 'SP' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+            try {
+                db()->prepare('INSERT INTO reservations (code, user_id, location_id, vehicle_id, loc_name, loc_address,
+                        veh_make, veh_model, veh_color, veh_plate, res_date, res_time, duration, total, method, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "Pending")')
+                  ->execute([$code, (int)current_user()['id'], $loc['id'], $veh['id'], $loc['name'], $loc['address'],
+                      $veh['make'], $veh['model'], $veh['color'], $veh['plate'], $d['date'], $d['time'], $d['duration'], $total, $paymentLabel]);
+                break;
+            } catch (PDOException $ex) {
+                if ($try === 4) { throw $ex; }       // a duplicate code is retried; anything else is a real error
+            }
+        }
+        $_SESSION['pending'] = $code;
+        add_notification("Reservation {$code} received for {$loc['name']} on " . fmt_date($d['date']) . '.');
         unset($_SESSION['draft']);
         redirect('confirmation.php');
     }
@@ -67,13 +79,13 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
   <div><h1>Reserve Your Parking Spot</h1><p class="sub">Please select your payment method</p></div>
   <div class="rate"><?= number_format($loc['rate'], 2) ?> / HR</div>
 </div>
-<p class="summary"><?= e($loc['name']) ?> · <?= fmt_date($d['date']) ?> at <?= fmt_time($d['time']) ?> · <?= e(DURATIONS[$d['duration']]) ?> · <strong>Total <?= money($total) ?></strong></p>
+<p class="summary"><?= e($loc['name']) ?> · <?= e(vehicle_title($veh)) ?> (<?= e($veh['plate']) ?>) · <?= fmt_date($d['date']) ?> at <?= fmt_time($d['time']) ?> · <?= e(DURATIONS[$d['duration']]) ?> · <strong>Total <?= money($total) ?></strong></p>
 
 <div class="alert alert-warning" role="note">
   <strong>This is a simulated payment.</strong> SmartPark Solutions is a class project used for testing, so
   <strong>nothing will be charged</strong> to any payment method and no payment information is sent to a bank or
   card processor. The card details below are fake test values that will pass validation. You may enter your own
-  card details to test if you wish.
+  card details to test if you wish; only the last four digits are kept, and they are never charged.
 </div>
 
 <form method="post" action="payment.php?method=<?= e($method) ?>" novalidate>

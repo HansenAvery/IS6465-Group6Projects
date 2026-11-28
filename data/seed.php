@@ -4,6 +4,8 @@
  *
  *  - adds 1,000+ parking locations spread across all 50 states + DC (sample addresses)
  *  - adds the named accounts (administrators and regular users) and 20 more regular users
+ *  - gives every user without a vehicle one or two vehicles, and (only when there are no reservations yet)
+ *    adds about 150 sample reservations so the administrator's vehicle views have data
  *
  * Safe to run more than once: accounts that already exist are left alone, and locations
  * are only added when the table holds fewer than 1,000 rows.
@@ -138,7 +140,74 @@ if ($have < 1000) {
     $pdo->commit();
 }
 
+/* ------------------------------------------------------------------ vehicles */
+$makes = [
+    'Toyota' => ['Camry', 'Corolla', 'RAV4', 'Tacoma'], 'Honda' => ['Civic', 'Accord', 'CR-V', 'Pilot'],
+    'Ford' => ['F-150', 'Escape', 'Mustang', 'Explorer'], 'Chevrolet' => ['Silverado', 'Malibu', 'Equinox', 'Tahoe'],
+    'Subaru' => ['Outback', 'Forester', 'Crosstrek'], 'Nissan' => ['Altima', 'Rogue', 'Sentra'],
+    'Hyundai' => ['Elantra', 'Tucson', 'Sonata'], 'Tesla' => ['Model 3', 'Model Y'], 'Jeep' => ['Wrangler', 'Cherokee'],
+    'Volkswagen' => ['Jetta', 'Tiguan'], 'BMW' => ['X3', '330i'], 'Kia' => ['Soul', 'Sportage'],
+];
+$colors = ['Black', 'White', 'Silver', 'Gray', 'Red', 'Blue', 'Green', 'Brown', 'Orange', 'Gold'];
+mt_srand(64650);
+$plateOf = fn() => chr(mt_rand(65, 90)) . chr(mt_rand(65, 90)) . chr(mt_rand(65, 90)) . ' ' . mt_rand(1000, 9999);
+$addedVehicles = 0;
+$insVeh = $pdo->prepare('INSERT INTO vehicles (user_id, make, model, color, plate) VALUES (?, ?, ?, ?, ?)');
+$hasVeh = $pdo->prepare('SELECT COUNT(*) FROM vehicles WHERE user_id = ?');
+foreach ($pdo->query('SELECT id FROM users ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+    $hasVeh->execute([$uid]);
+    if ((int)$hasVeh->fetchColumn() > 0) { continue; }
+    foreach (range(1, mt_rand(1, 2)) as $n) {
+        $make = array_rand($makes);
+        $insVeh->execute([$uid, $make, $makes[$make][array_rand($makes[$make])], $colors[array_rand($colors)], $plateOf()]);
+        $addedVehicles++;
+    }
+}
+
+/* -------------------------------------------------------------- reservations */
+$addedReservations = 0;
+if ((int)$pdo->query('SELECT COUNT(*) FROM reservations')->fetchColumn() === 0) {
+    $vehicles = $pdo->query('SELECT * FROM vehicles ORDER BY id')->fetchAll();
+    $locIds = $pdo->query('SELECT id FROM locations ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+    $locRow = $pdo->prepare('SELECT name, address, rate FROM locations WHERE id = ?');
+    $insRes = $pdo->prepare('INSERT INTO reservations (code, user_id, location_id, vehicle_id, loc_name, loc_address, veh_make, veh_model,
+            veh_color, veh_plate, res_date, res_time, duration, total, method, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "Confirmed")');
+    $durations = array_keys(DURATIONS);
+    $pdo->beginTransaction();
+    // A few lots get several reservations each, so the per-lot vehicle view has something to show.
+    $busy = array_slice($locIds, 0, 5);
+    foreach (range(1, 150) as $n) {
+        $v = $vehicles[array_rand($vehicles)];
+        $locId = $n <= 60 ? $busy[array_rand($busy)] : $locIds[array_rand($locIds)];
+        $locRow->execute([$locId]);
+        $l = $locRow->fetch();
+        $dur = $durations[array_rand($durations)];
+        $insRes->execute(['SP' . strtoupper(substr(md5("seed$n"), 0, 6)), $v['user_id'], $locId, $v['id'], $l['name'], $l['address'],
+            $v['make'], $v['model'], $v['color'], $v['plate'], date('Y-m-d', strtotime(mt_rand(-10, 20) . ' days')),
+            sprintf('%02d:%02d', mt_rand(6, 20), mt_rand(0, 3) * 15), $dur, round($l['rate'] * (float)$dur, 2),
+            mt_rand(0, 1) ? 'Card ending ' . mt_rand(1000, 9999) : 'Apple Pay']);
+        $addedReservations++;
+    }
+    // A few all-day reservations that are in progress when the seed runs, so "Parked now" is not empty.
+    // They start 12 hours back, so they cover the present moment in any U.S. time zone.
+    foreach (range(1, 10) as $n) {
+        $v = $vehicles[array_rand($vehicles)];
+        $locId = $busy[($n - 1) % count($busy)];
+        $locRow->execute([$locId]);
+        $l = $locRow->fetch();
+        $when = strtotime('-12 hours');
+        $insRes->execute(['SN' . strtoupper(substr(md5("now$n"), 0, 6)), $v['user_id'], $locId, $v['id'], $l['name'], $l['address'],
+            $v['make'], $v['model'], $v['color'], $v['plate'], date('Y-m-d', $when), date('H:i', $when), '24',
+            round($l['rate'] * 24, 2), 'Apple Pay']);
+        $addedReservations++;
+    }
+    $pdo->commit();
+}
+
 $stateCount = count(array_unique(array_column($cities, 1)));
 echo "Seed complete.\n";
 echo "  Users added:     $addedUsers (total " . $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() . ")\n";
+echo "  Vehicles added:  $addedVehicles (total " . $pdo->query('SELECT COUNT(*) FROM vehicles')->fetchColumn() . ")\n";
+echo "  Reservations added: $addedReservations (total " . $pdo->query('SELECT COUNT(*) FROM reservations')->fetchColumn() . ")\n";
 echo "  Locations added: $addedLocations (total " . $pdo->query('SELECT COUNT(*) FROM locations')->fetchColumn() . ", $stateCount states/DC covered by the seed list)\n";

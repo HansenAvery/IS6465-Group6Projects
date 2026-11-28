@@ -38,12 +38,13 @@ page_header('Parking Locations', 'locations');
   <?php if (!$locs): ?><tr><td colspan="<?= $admin ? 5 : 4 ?>" class="empty">No parking locations yet.<?= $admin ? ' Add one so drivers can reserve it.' : '' ?></td></tr><?php endif; ?>
   <?php foreach ($locs as $id => $l): ?>
     <tr>
-      <td><?= e($l['name']) ?></td>
+      <td><?= $admin ? '<a href="location_vehicles.php?id=' . $id . '" title="See the vehicles parked here">' . e($l['name']) . '</a>' : e($l['name']) ?></td>
       <td><?= e($l['address']) ?></td>
       <td><?= money($l['rate']) ?> / HR</td>
       <td><?= $l['x'] ?>%, <?= $l['y'] ?>%</td>
       <?php if ($admin): ?>
       <td class="row-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="location_vehicles.php?id=<?= $id ?>" aria-label="Open <?= e($l['name']) ?> and see its vehicles">Open</a>
         <a class="btn btn-outline-primary btn-sm" href="location_form.php?id=<?= $id ?>" aria-label="Edit <?= e($l['name']) ?>">Edit</a>
         <form method="post" action="locations.php" onsubmit="return confirm('Delete <?= e(addslashes($l['name'])) ?>? This cannot be undone.');">
           <?= csrf_field() ?><input type="hidden" name="delete" value="<?= $id ?>"><input type="hidden" name="q" value="<?= e($q) ?>"><input type="hidden" name="p" value="<?= $page ?>">

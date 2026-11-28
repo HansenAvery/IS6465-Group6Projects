@@ -30,6 +30,40 @@ function db(): PDO {
         map_x INTEGER NOT NULL DEFAULT 50,
         map_y INTEGER NOT NULL DEFAULT 50
     )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS vehicles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        make TEXT NOT NULL,
+        model TEXT NOT NULL,
+        color TEXT NOT NULL,
+        plate TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )');
+    $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS vehicles_user_plate_uq ON vehicles (user_id, plate COLLATE NOCASE)');
+    // Reservations keep a copy of the location and vehicle details so history survives deletions.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS reservations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+        vehicle_id INTEGER REFERENCES vehicles(id) ON DELETE SET NULL,
+        loc_name TEXT NOT NULL,
+        loc_address TEXT NOT NULL,
+        veh_make TEXT NOT NULL,
+        veh_model TEXT NOT NULL,
+        veh_color TEXT NOT NULL,
+        veh_plate TEXT NOT NULL,
+        res_date TEXT NOT NULL,
+        res_time TEXT NOT NULL,
+        duration TEXT NOT NULL,
+        total REAL NOT NULL,
+        method TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT "Pending",
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS reservations_location_idx ON reservations (location_id, res_date)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS reservations_user_idx ON reservations (user_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS reservations_vehicle_idx ON reservations (vehicle_id)');
 
     // Migration: usernames (older databases only have email addresses).
     $cols = array_column($pdo->query('PRAGMA table_info(users)')->fetchAll(), 'name');

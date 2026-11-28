@@ -32,7 +32,7 @@ page_header($admin ? 'Users' : 'My Account', 'users');
 ?>
 <div class="page-top"><div>
   <h1><?= $admin ? 'Users' : 'My Account' ?></h1>
-  <p class="sub"><?= $admin ? 'View, add, update and delete user accounts' : 'Your account details. Only an administrator can change user accounts.' ?></p></div>
+  <p class="sub"><?= $admin ? 'View, add, update and delete user accounts' : 'Your account details. Only an administrator can change user accounts. <a href="vehicles.php">My vehicles</a>' ?></p></div>
   <?php if ($admin): ?><a class="btn btn-primary" href="user_form.php">Add User</a><?php endif; ?></div>
 <div class="table-responsive bg-white rounded shadow-sm">
 <table class="table table-striped table-hover align-middle data-table mb-0">
@@ -49,6 +49,7 @@ page_header($admin ? 'Users' : 'My Account', 'users');
       <td><?= e(date('M j, Y', strtotime($u['created_at']))) ?></td>
       <?php if ($admin): ?>
       <td class="row-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="vehicles.php?user=<?= (int)$u['id'] ?>" aria-label="Vehicles for <?= e($u['name']) ?>">Vehicles</a>
         <a class="btn btn-outline-primary btn-sm" href="user_form.php?id=<?= (int)$u['id'] ?>" aria-label="Edit <?= e($u['name']) ?>">Edit</a>
         <?php if (!$self): ?>
         <form method="post" action="users.php" onsubmit="return confirm('Delete <?= e(addslashes($u['name'])) ?>? This cannot be undone.');">
