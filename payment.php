@@ -9,12 +9,14 @@ $total = $loc['rate'] * (float)$d['duration'];
 
 $method = ($_POST['method'] ?? $_GET['method'] ?? 'card') === 'wallet' ? 'wallet' : 'card';
 $errors = [];
-$in = ['name' => '', 'number' => '', 'exp' => '', 'wallet' => 'Apple Pay'];
+// Test-friendly defaults: a well-known fake card number that passes the Luhn check. Testers may type their own.
+$in = ['name' => 'Test Cardholder', 'number' => '4242 4242 4242 4242', 'exp' => '12 / ' . substr((string)((int)date('Y') + 3), 2), 'cvv' => '123', 'wallet' => 'Apple Pay'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $paymentLabel = 'Mobile Wallet';
     if ($method === 'card') {
+        $in['cvv']    = substr(preg_replace('/\D/', '', (string)($_POST['cvv'] ?? '')), 0, 4);
         $in['name']   = trim((string)($_POST['name'] ?? ''));
         $in['number'] = (string)($_POST['number'] ?? '');
         $in['exp']    = (string)($_POST['exp'] ?? '');
@@ -67,6 +69,13 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
 </div>
 <p class="summary"><?= e($loc['name']) ?> · <?= fmt_date($d['date']) ?> at <?= fmt_time($d['time']) ?> · <?= e(DURATIONS[$d['duration']]) ?> · <strong>Total <?= money($total) ?></strong></p>
 
+<div class="alert alert-warning" role="note">
+  <strong>This is a simulated payment.</strong> SmartPark Solutions is a class project used for testing, so
+  <strong>nothing will be charged</strong> to any payment method and no payment information is sent to a bank or
+  card processor. The card details below are fake test values that will pass validation. You may enter your own
+  card details to test if you wish.
+</div>
+
 <form method="post" action="payment.php?method=<?= e($method) ?>" novalidate>
   <?= csrf_field() ?>
   <input type="hidden" name="method" value="<?= e($method) ?>">
@@ -103,7 +112,7 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
         </div>
         <div class="form-row col-md-6">
           <label class="form-label" for="cCvv">Security Code</label>
-          <input id="cCvv" class="form-control<?= $cls('cvv') ?>" type="password" name="cvv" inputmode="numeric" placeholder="CVV" autocomplete="cc-csc" maxlength="4">
+          <input id="cCvv" class="form-control<?= $cls('cvv') ?>" type="text" name="cvv" inputmode="numeric" placeholder="CVV" autocomplete="cc-csc" maxlength="4" value="<?= e($in['cvv']) ?>">
           <?= $err('cvv') ?>
         </div>
       </div>

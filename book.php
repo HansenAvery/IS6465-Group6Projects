@@ -10,6 +10,13 @@ if (isset($_GET['loc']) && location_find($_GET['loc'])) {
 $d = $_SESSION['draft'] ?? ['loc' => '', 'date' => '', 'time' => '', 'duration' => ''];
 $errors = [];
 
+// Defaults: today, right now, 30 minutes. The browser replaces date/time with the visitor's local
+// clock (the server may be in another time zone); these values are the fallback.
+$autoNow = ($d['date'] === '' && $d['time'] === '' && $_SERVER['REQUEST_METHOD'] !== 'POST');
+if ($d['date'] === '')     { $d['date'] = date('Y-m-d'); }
+if ($d['time'] === '')     { $d['time'] = date('H:i'); }
+if ($d['duration'] === '') { $d['duration'] = '0.5'; }
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $d = [
@@ -18,15 +25,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'time'     => (string)($_POST['time'] ?? ''),
         'duration' => (string)($_POST['duration'] ?? ''),
     ];
+    // "Now" comes from the visitor's own clock when the browser supplies it (within 14 hours of the server's).
+    $now = date('Y-m-d H:i');
+    $cn  = (string)($_POST['now'] ?? '');
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $cn) && abs(strtotime($cn) - time()) <= 14 * 3600) { $now = $cn; }
+    $today = substr($now, 0, 10);
+    $grace = date('H:i', strtotime($now) - 15 * 60);   // allow a 15-minute grace so "now" still works after filling in the form
+
     if (!location_find($d['loc'])) { $errors['loc'] = 'Please choose a parking location.'; }
 
     $dt = DateTime::createFromFormat('Y-m-d', $d['date']);
     if (!$dt || $dt->format('Y-m-d') !== $d['date']) { $errors['date'] = 'Please choose a valid booking date.'; }
-    elseif ($d['date'] < date('Y-m-d')) { $errors['date'] = 'Date cannot be in the past.'; }
+    elseif ($d['date'] < $today) { $errors['date'] = 'Date cannot be in the past.'; }
 
     if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $d['time'])) { $errors['time'] = 'Please choose a start time.'; }
-    elseif (!isset($errors['date']) && $d['date'] === date('Y-m-d') && $d['time'] < date('H:i')) {
-        $errors['time'] = 'Start time has already passed today.';
+    elseif (!isset($errors['date']) && $d['date'] === $today && $d['time'] < $grace) {
+        $errors['time'] = 'Start time has already passed. Pick the current time or later.';
     }
     if (!isset(DURATIONS[$d['duration']])) { $errors['duration'] = 'Please select a duration.'; }
 
@@ -43,8 +57,9 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
 <h1>Reserve Your Parking Spot</h1>
 <p class="sub">Select the time, date, and duration for your reservation</p>
 
-<form id="bookForm" method="post" action="book.php" novalidate>
+<form id="bookForm" method="post" action="book.php" novalidate<?= $autoNow ? ' data-autonow="1"' : '' ?>>
   <?= csrf_field() ?>
+  <input type="hidden" name="now" id="bNow" value="">
   <div class="card border-0 shadow-sm p-3 p-md-4">
     <h2 class="card-title mb-3">Booking Details</h2>
     <div class="form-row">
@@ -64,7 +79,7 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
     <div class="row g-3">
       <div class="form-row col-md-6">
         <label class="form-label" for="bDate">Booking Date</label>
-        <input id="bDate" class="form-control<?= $cls('date') ?>" type="date" name="date" min="<?= date('Y-m-d') ?>" value="<?= e($d['date']) ?>">
+        <input id="bDate" class="form-control<?= $cls('date') ?>" type="date" name="date" min="<?= date('Y-m-d', strtotime('-1 day')) ?>" value="<?= e($d['date']) ?>">
         <?= $err('date') ?>
       </div>
       <div class="form-row col-md-6">
@@ -76,7 +91,6 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
     <div class="form-row">
       <label class="form-label" for="bDur">Parking Duration</label>
       <select id="bDur" class="form-select<?= $cls('duration') ?>" name="duration">
-        <option value="">Select Duration</option>
         <?php foreach (DURATIONS as $v => $t): ?>
           <option value="<?= e($v) ?>"<?= (string)$d['duration'] === (string)$v ? ' selected' : '' ?>><?= e($t) ?></option>
         <?php endforeach; ?>
@@ -89,4 +103,18 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
     <button class="btn btn-primary" type="submit">Proceed to Payment</button>
   </div>
 </form>
+<script>
+// Fill in the visitor's local date/time and keep a hidden copy of "now" for the server-side checks.
+(function () {
+  var f = document.getElementById('bookForm'), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  function stamp() {
+    var n = new Date();
+    return { d: n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate()), t: p(n.getHours()) + ':' + p(n.getMinutes()) };
+  }
+  var s = stamp(), date = document.getElementById('bDate'), time = document.getElementById('bTime');
+  date.min = s.d;
+  if (f.dataset.autonow) { date.value = s.d; time.value = s.t; }
+  f.addEventListener('submit', function () { var n = stamp(); document.getElementById('bNow').value = n.d + ' ' + n.t; });
+})();
+</script>
 <?php page_footer();
