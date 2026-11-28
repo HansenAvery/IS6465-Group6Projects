@@ -34,6 +34,27 @@ function unread_count(): int {
     return count(array_filter($_SESSION['notifs'] ?? [], fn($n) => !$n['read']));
 }
 
+/** Bootstrap pager. $params are the query-string values to keep (e.g. the search text). */
+function pager(int $total, int $page, int $perPage, string $base, array $params = []): string {
+    $pages = max(1, (int)ceil($total / $perPage));
+    if ($pages <= 1) { return ''; }
+    $link = fn(int $p, string $label, bool $active = false, bool $disabled = false) =>
+        '<li class="page-item' . ($active ? ' active' : '') . ($disabled ? ' disabled' : '') . '"><a class="page-link" href="'
+        . ($disabled ? '#' : e($base . '?' . http_build_query($params + ['p' => $p]))) . '"'
+        . ($active ? ' aria-current="page"' : '') . ($disabled ? ' tabindex="-1" aria-disabled="true"' : '') . '>' . $label . '</a></li>';
+    $show = array_unique(array_filter(array_merge([1, $pages], range(max(1, $page - 2), min($pages, $page + 2))), fn($n) => $n >= 1 && $n <= $pages));
+    sort($show);
+    $html = '<nav aria-label="Pages"><ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">'
+          . $link($page - 1, 'Previous', false, $page <= 1);
+    $prev = 0;
+    foreach ($show as $n) {
+        if ($n - $prev > 1) { $html .= '<li class="page-item disabled"><span class="page-link">…</span></li>'; }
+        $html .= $link($n, (string)$n, $n === $page);
+        $prev = $n;
+    }
+    return $html . $link($page + 1, 'Next', false, $page >= $pages) . '</ul></nav>';
+}
+
 function luhn_ok(string $num): bool {
     $sum = 0; $alt = false;
     for ($i = strlen($num) - 1; $i >= 0; $i--) {
@@ -44,9 +65,31 @@ function luhn_ok(string $num): bool {
     return $sum % 10 === 0;
 }
 
-function is_logged_in(): bool { return !empty($_SESSION['user']); }
+const ROLES = ['admin' => 'Administrator', 'user' => 'User'];
+
+/** The signed-in account, read fresh from the database (so role changes and deletions apply immediately). */
+function current_user(): ?array {
+    static $user = false;
+    if ($user !== false) { return $user; }
+    if (empty($_SESSION['user']['id'])) { return $user = null; }
+    $st = db()->prepare('SELECT id, name, email, role FROM users WHERE id = ?');
+    $st->execute([(int)$_SESSION['user']['id']]);
+    return $user = ($st->fetch() ?: null);
+}
+function is_logged_in(): bool { return current_user() !== null; }
+function is_admin(): bool { return (current_user()['role'] ?? '') === 'admin'; }
+function role_label(string $role): string { return ROLES[$role] ?? 'User'; }
+
 function require_login(): void {
-    if (!is_logged_in()) { redirect('login.php'); }
+    if (!is_logged_in()) { unset($_SESSION['user']); redirect('login.php'); }
+}
+/** Pages and actions that only an administrator may use. */
+function require_admin(): void {
+    require_login();
+    if (!is_admin()) {
+        $_SESSION['flash'] = 'Only an administrator can do that.';
+        redirect('index.php');
+    }
 }
 
 function page_header(string $title, string $active = '', bool $showNav = true): void {
@@ -67,8 +110,9 @@ function page_header(string $title, string $active = '', bool $showNav = true): 
        . $nav('locations', 'locations.php', 'Locations')
        . $nav('notifications', 'notifications.php', 'Notifications' . ($unread ? ' <span class="badge text-bg-danger">' . $unread . '</span>' : ''))
        . '<li class="nav-item"><a class="nav-link profile-link' . ($active === 'users' ? ' active' : '') . '" href="users.php" aria-label="Users" title="Users"' . ($active === 'users' ? ' aria-current="page"' : '') . '><svg viewBox="0 0 24 24" role="img" aria-label="Profile"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></a></li>'
-       . '</ul><form method="post" action="logout.php" class="d-flex">' . csrf_field()
-       . '<button type="submit" class="btn btn-outline-success btn-sm" title="Signed in as ' . e($_SESSION['user']['email'] ?? '') . '">Log out</button></form></div>' : '')
+       . '</ul><span class="badge ' . (is_admin() ? 'text-bg-dark' : 'text-bg-secondary') . ' me-3" title="Signed in as ' . e(current_user()['email'] ?? '') . '">' . e(role_label(current_user()['role'] ?? 'user')) . '</span>'
+       . '<form method="post" action="logout.php" class="d-flex">' . csrf_field()
+       . '<button type="submit" class="btn btn-outline-success btn-sm">Log out</button></form></div>' : '')
        . '</div></nav></header><main id="app" class="container py-4">';
     if (!empty($_SESSION['flash'])) {
         echo '<div class="alert alert-info" role="status">' . e($_SESSION['flash']) . '</div>';

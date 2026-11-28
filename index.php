@@ -4,12 +4,15 @@ require_login();
 
 unset($_SESSION['draft']);                       // starting over from Find Parking
 $q = trim((string)($_GET['q'] ?? ''));
-$selected = isset($_GET['select']) && isset(locations()[$_GET['select']]) ? (int)$_GET['select'] : null;
+$selected = isset($_GET['select']) ? (int)$_GET['select'] : null;
 
-$results = array_filter(locations(), function (array $l) use ($q) {
-    return $q === '' || stripos($l['name'] . ' ' . $l['address'], $q) !== false;
-});
-$count = count($results);
+$perPage = 12;
+$count = location_count($q);
+$pages = max(1, (int)ceil($count / $perPage));
+$page = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
+$results = location_search($q, $perPage, ($page - 1) * $perPage);   // only this page is loaded
+$from = $count ? ($page - 1) * $perPage + 1 : 0;
+$to = min($count, $page * $perPage);
 
 // decorative map background lines
 $lines = '';
@@ -41,7 +44,7 @@ page_header('Find Parking', 'find');
       <?php foreach ($results as $id => $l): ?>
         <a class="pin<?= $selected === $id ? ' selected' : '' ?>"
            style="left:<?= $l['x'] ?>%;top:<?= $l['y'] ?>%"
-           href="index.php?<?= e(http_build_query(['q' => $q, 'select' => $id])) ?>"
+           href="index.php?<?= e(http_build_query(['q' => $q, 'p' => $page, 'select' => $id])) ?>"
            aria-label="<?= e($l['name']) ?>, <?= money($l['rate']) ?> per hour">
           <span class="tip"><?= e($l['name']) ?></span>
           <svg viewBox="0 0 30 30" aria-hidden="true"><polygon points="3,28 15,3 27,28" fill="#f2f3f5" stroke="#333" stroke-width="1.5"/><circle cx="15" cy="17" r="4.5" fill="#6b7480"/></svg>
@@ -53,7 +56,7 @@ page_header('Find Parking', 'find');
   <section class="col-lg-6" aria-labelledby="listH">
     <div class="list-head">
       <h2 id="listH">Available Parking</h2>
-      <span class="found"><?= $count ?> location<?= $count === 1 ? '' : 's' ?> found</span>
+      <span class="found"><?= number_format($count) ?> location<?= $count === 1 ? '' : 's' ?> found<?= $count > $perPage ? ' · showing ' . $from . '–' . $to : '' ?></span>
     </div>
     <?php if (!$results): ?>
       <div class="empty">No parking found for “<?= e($q) ?>”. Try another address, city, or zip code.</div>
@@ -68,6 +71,7 @@ page_header('Find Parking', 'find');
         <div class="price"><?= number_format($l['rate'], 2) ?> / HR</div>
       </div>
     <?php endforeach; ?>
+    <div class="mt-3"><?= pager($count, $page, $perPage, 'index.php', ['q' => $q]) ?></div>
   </section>
 </div>
 <?php page_footer();

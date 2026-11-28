@@ -3,11 +3,11 @@ require __DIR__ . '/includes/functions.php';
 require_login();
 
 // Entering via Reserve link starts a draft for that location
-if (isset($_GET['loc']) && isset(locations()[$_GET['loc']])) {
+if (isset($_GET['loc']) && location_find($_GET['loc'])) {
     $_SESSION['draft'] = ['loc' => (string)$_GET['loc'], 'date' => '', 'time' => '', 'duration' => ''];
     redirect('book.php');
 }
-$d = $_SESSION['draft'] ?? ['loc' => (string)(array_key_first(locations()) ?? ''), 'date' => '', 'time' => '', 'duration' => ''];
+$d = $_SESSION['draft'] ?? ['loc' => '', 'date' => '', 'time' => '', 'duration' => ''];
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'time'     => (string)($_POST['time'] ?? ''),
         'duration' => (string)($_POST['duration'] ?? ''),
     ];
-    if (!isset(locations()[$d['loc']])) { $errors['loc'] = 'Please choose a parking location.'; }
+    if (!location_find($d['loc'])) { $errors['loc'] = 'Please choose a parking location.'; }
 
     $dt = DateTime::createFromFormat('Y-m-d', $d['date']);
     if (!$dt || $dt->format('Y-m-d') !== $d['date']) { $errors['date'] = 'Please choose a valid booking date.'; }
@@ -50,8 +50,13 @@ $cls = fn(string $k) => isset($errors[$k]) ? ' is-invalid' : '';
     <div class="form-row">
       <label class="form-label" for="bLoc">Select Parking Location</label>
       <select id="bLoc" class="form-select<?= $cls('loc') ?>" name="loc">
-        <?php foreach (locations() as $id => $l): ?>
-          <option value="<?= e($id) ?>"<?= (string)$d['loc'] === (string)$id ? ' selected' : '' ?>><?= e($l['name']) ?> — <?= money($l['rate']) ?>/hr</option>
+        <option value="">Select a parking location</option>
+        <?php foreach (location_options_by_state() as $state => $opts): ?>
+          <optgroup label="<?= e($state) ?>">
+          <?php foreach ($opts as $o): ?>
+            <option value="<?= $o['id'] ?>"<?= (string)$d['loc'] === (string)$o['id'] ? ' selected' : '' ?>><?= e($o['name']) ?> — <?= money($o['rate']) ?>/hr</option>
+          <?php endforeach; ?>
+          </optgroup>
         <?php endforeach; ?>
       </select>
       <?= $err('loc') ?>

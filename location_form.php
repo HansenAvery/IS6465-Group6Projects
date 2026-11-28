@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/functions.php';
-require_login();
+require_admin();   // only administrators may add or update locations
 
 // CREATE (no id) and UPDATE (?id=)
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
