@@ -59,6 +59,6 @@ page_header('Log in', '', false);
     </div>
     <div class="actions mt-2"><button class="btn btn-primary" type="submit">Log In</button></div>
   </form>
-  <p class="demo-note">Demo account: <code>demo</code> / <code>Park1234!</code></p>
+  <p class="demo-note">Don't have an account? <a href="register.php">Register here</a></p>
 </div>
 <?php page_footer();

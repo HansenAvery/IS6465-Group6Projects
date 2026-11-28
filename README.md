@@ -70,6 +70,16 @@ The seeded users' emails are `<username>@smartpark.com` for the four named accou
 `<username>@example.com` for the other 20. These passwords are for development and grading only.
 Change them before the site is used for anything real.
 
+## Troubleshooting
+
+**`no such column: username` (or `role`) when running the seed or loading a page**
+The project's `includes/` folder is an older copy than `data/seed.php`. The seed script and the pages
+need the current `includes/db.php` and `includes/functions.php`, which upgrade the database
+(adding `username` and `role` columns). Copy the latest `includes/` folder, `index.php`, `book.php`,
+`payment.php`, `login.php`, `register.php`, `locations.php`, `location_form.php`, `users.php` and `user_form.php` into the
+project (all of these changed together), then run `php data/seed.php` again. No data is lost: the upgrade
+keeps existing users and locations.
+
 ## Roles
 
 | | User | Administrator |
@@ -88,6 +98,7 @@ or to demote the last remaining administrator.
 | Page | Purpose |
 |---|---|
 | `login.php`, `logout.php` | Sign in and out |
+| `register.php` | Self-registration for new visitors (linked from the login page). New accounts are always regular Users and are signed in right after registering |
 | `index.php` | Find Parking: search and browse locations on a map and list (12 per page) |
 | `book.php` → `payment.php` → `confirmation.php` | Reserve a spot, pay, and confirm |
 | `bookings.php`, `notifications.php` | My Bookings and Notifications |
