@@ -31,6 +31,7 @@ page_header('My Bookings', 'bookings');
     <form method="post" action="bookings.php">
       <?= csrf_field() ?><input type="hidden" name="cancel" value="<?= e($b['code']) ?>">
       <span class="badge <?= strtolower($b['status']) === 'confirmed' ? 'text-bg-success' : 'text-bg-secondary' ?>"><?= e($b['status']) ?></span>
+      <?php if (reservation_editable($b)): ?><a class="btn btn-outline-primary btn-sm" href="edit_booking.php?code=<?= e($b['code']) ?>" aria-label="Edit booking <?= e($b['code']) ?>">Edit booking</a><?php endif; ?>
       <button class="btn btn-link btn-sm text-danger" type="submit">Cancel booking</button>
     </form>
   </div>

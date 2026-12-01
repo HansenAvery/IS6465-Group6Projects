@@ -87,3 +87,8 @@ function reservation_find(string $code, int $userId): ?array {
     $st->execute([$code, $userId]);
     return $st->fetch() ?: null;
 }
+
+/** A booking can be edited while it is pending or confirmed, has not finished, and its location still exists. */
+function reservation_editable(array $r): bool {
+    return in_array($r['status'], ['Pending', 'Confirmed'], true) && !empty($r['location_id']) && $r['res_date'] >= recent_cutoff();
+}

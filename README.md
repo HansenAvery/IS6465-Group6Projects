@@ -9,24 +9,10 @@ book a spot, and manage their bookings; administrators manage users and parking 
 - No Composer packages and no separate database server. Data is stored in `data/smartpark.sqlite`.
   Bootstrap 5 is loaded from a CDN, so the browser needs internet access.
 
-## Run the site
-
-From the project folder:
-
-```bash
-php -S 0.0.0.0:8000 router.php
-```
-
-Then open <http://localhost:8000> (in GitHub Codespaces, open the forwarded port 8000).
-`router.php` blocks web access to the `data/` and `includes/` folders (the database and the seed script). Use it instead of plain `php -S`,
-because the database holds password hashes.
-
-The first request creates the database tables, upgrades an older database if needed, and creates the
-default administrator and demo accounts.
-
 ## Seed the database
 
-`data/seed.php` fills the database with sample data. Run it from the command line in the project folder:
+**Do this before you run the site for the first time.** `data/seed.php` creates the database file if needed and fills it
+with sample data. Run it from the command line in the project folder:
 
 ```bash
 php data/seed.php
@@ -39,7 +25,7 @@ It adds:
 | **Parking locations** | 1,000+ sample locations across all 50 states and DC (9–14 per large city, 5 per smaller city), with hourly rates from $1.50 to $18.00 and a position on the Find Parking map. Addresses are made up. |
 | **Administrators** | `admin` (Site Administrator) and `bsmith` (Brad Smith) |
 | **Vehicles** | 1–2 sample vehicles (make, model, color, license plate) for every user who has none |
-| **Reservations** | About 150 sample reservations (only added while there are none), so the administrator's vehicle views have data. Several are at the first five locations, and 10 all-day reservations are in progress when the seed runs so **Parked now** has vehicles to show |
+| **Reservations** | About 160 sample reservations (only added while there are none), so the administrator's vehicle views have data. Several are at the first five locations, and 10 all-day reservations are in progress when the seed runs so **Parked now** has vehicles to show |
 | **Regular users** | `demo` (Demo Driver), `pjones` (Paul Jones), and 20 more (`ejohnson`, `lwilliams`, `obrown`, and so on) |
 
 Expected output on a fresh database:
@@ -48,7 +34,7 @@ Expected output on a fresh database:
 Seed complete.
   Users added:     22 (total 24)
   Vehicles added:  36 (total 36)
-  Reservations added: 150 (total 150)
+  Reservations added: 160 (total 160)
   Locations added: 1004 (total 1007, 51 states/DC covered by the seed list)
 ```
 
@@ -57,7 +43,7 @@ are only added while the table holds fewer than 1,000 rows, vehicles are only ad
 and sample reservations are only added when there are no reservations yet. The location data uses a fixed random seed,
 so every run produces the same locations.
 
-**Start over:** stop the server, delete `data/smartpark.sqlite`, start the server again and run `php data/seed.php`.
+**Start over:** stop the server, delete `data/smartpark.sqlite`, run `php data/seed.php`, then start the server again.
 
 ### Seeded accounts
 
@@ -74,6 +60,27 @@ Log in with the username or the email address (not case-sensitive).
 The seeded users' emails are `<username>@smartpark.com` for the four named accounts and
 `<username>@example.com` for the other 20. These passwords are for development and grading only.
 Change them before the site is used for anything real.
+
+## Run the site
+
+From the project folder:
+
+```bash
+php -S 0.0.0.0:8000 router.php
+```
+
+Then open <http://localhost:8000> (in GitHub Codespaces, open the forwarded port 8000).
+`router.php` blocks web access to the `data/` and `includes/` folders (the database and the seed script). Use it instead of plain `php -S`,
+because the database holds password hashes.
+
+Seed the database first (previous section), then start the server. If you skip the seed, the first request
+still creates the database tables, upgrades an older database if needed, and creates only the default
+administrator and demo accounts, so the site would have just three sample locations and no vehicles.
+
+## Testing
+
+`SMARTPARK_CRUD_TESTING_GUIDE.md` is a step-by-step guide for independent testers (seed first, then run, then test as `bsmith` and `pjones`), and
+`SmartPark_CRUD_Checklist.xlsx` is the matching checklist to record results.
 
 ## Troubleshooting
 
@@ -112,7 +119,7 @@ or to demote the last remaining administrator.
 | `book.php` → `payment.php` → `confirmation.php` | Reserve a spot, pay, and confirm |
 | `vehicles.php`, `vehicle_form.php` | Vehicles list and add/update form. Users see and manage only their own; administrators see everyone's, can filter by user (`vehicles.php?user=ID`) and search by plate, make, model, color or owner |
 | `location_vehicles.php` | Administrator page for one parking location (click its name, or **Open**, on the Locations page): the vehicles **parked now**, upcoming reservations, or all reservations, each with owner, plate and times |
-| `bookings.php`, `notifications.php` | My Bookings (each shows its vehicle) and Notifications |
+| `bookings.php`, `edit_booking.php`, `notifications.php` | My Bookings (each shows its vehicle, with Edit and Cancel), the edit screen (change vehicle, date, start time or duration; the location is fixed) and Notifications |
 | `locations.php`, `location_form.php` | Locations list (search, 25 per page) and the admin add/update form |
 | `users.php`, `user_form.php` | Users list and the admin add/update form |
 | `data/seed.php` | Command-line seed script, next to the database (it refuses to run from a browser) |
